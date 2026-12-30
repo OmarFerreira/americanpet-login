@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Acesso Restrito — American Pet</title>
+<style>
+  :root{ --azul:#153980; --azul2:#1e4aa3; --vermelho:#D5193D; --cinza:#444; --bg:#f4f6f9; }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);
+       display:flex;align-items:center;justify-content:center;min-height:100vh;}
+  .card{background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.12);
+        width:380px;text-align:center;overflow:hidden;}
+  .stripe{height:6px;background:linear-gradient(90deg, var(--azul) 50%, var(--vermelho) 50%);}
+  .inner{padding:32px 40px 36px;}
+  .logos{display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:18px;}
+  .logos img{max-height:48px;max-width:150px;object-fit:contain;}
+  .divider{width:1px;height:36px;background:#ddd;}
+  h1{font-size:16px;color:var(--cinza);margin:0 0 20px;font-weight:600;}
+  input{width:100%;padding:11px 12px;margin:7px 0;border:1px solid #ccc;border-radius:8px;font-size:14px;}
+  input:focus{outline:none;border-color:var(--azul);}
+  button{width:100%;padding:11px;margin-top:10px;border:none;border-radius:8px;
+         background:var(--azul);color:#fff;font-weight:600;cursor:pointer;}
+  button:hover{background:var(--azul2);}
+  .msg{min-height:18px;font-size:13px;color:var(--vermelho);margin-top:8px;}
+  .ok{color:#1a7a3c !important;}
+  .link{font-size:12px;color:#777;margin-top:14px;cursor:pointer;text-decoration:underline;}
+  .dash{padding:36px 28px;text-align:left;font-family:Arial;}
+  .dash h2{color:var(--azul);margin-top:0;}
+  .pwrap{position:relative;}
+  .pwrap input{padding-right:40px;}
+  .eye{position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;
+       width:22px;height:22px;display:flex;align-items:center;justify-content:center;
+       color:#888;user-select:none;}
+  .eye:hover{color:var(--azul);}
+  .remember{display:flex;align-items:center;gap:7px;margin:10px 2px 0;font-size:12px;color:#666;text-align:left;}
+  .remember input{width:auto;margin:0;}
+</style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="stripe"></div>
+    <div class="inner" id="loginBox">
+      <div class="logos">
+        <img src="ofcgel-logo.png" alt="OFCGEL">
+        <div class="divider"></div>
+        <img src="americanpet-logo.png" alt="American Pet">
+      </div>
+      <h1>Loja AP02</h1>
+      <input id="u" type="text" placeholder="Usuário" autocomplete="username">
+      <div class="pwrap">
+        <input id="p" type="password" placeholder="Senha" autocomplete="current-password">
+        <span class="eye" id="eye" onclick="alternarSenha()" title="Mostrar/ocultar senha">
+          <svg id="eyeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </span>
+      </div>
+      <label class="remember">
+        <input id="lembrar" type="checkbox"> Manter minha senha salva neste dispositivo
+      </label>
+      <button onclick="entrar()">Entrar</button>
+      <div class="msg" id="msg"></div>
+      <div class="link" onclick="pedirReset()">Esqueci minha senha</div>
+    </div>
+  </div>
+
+<script>
+const BASE = "https://dxbrrqefktxrlpcwiyzs.functions.supabase.co";
+const PROJECT_ID = "6c37bba1-5ba7-4be4-bcd4-81df774e4fe0";
+const CHAVE_SALVA = "ap_lembrar_" + PROJECT_ID;
+
+function alternarSenha(){
+  const p = document.getElementById('p');
+  const icon = document.getElementById('eyeIcon');
+  const mostrando = p.type === "text";
+  p.type = mostrando ? "password" : "text";
+  icon.innerHTML = mostrando
+    ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/>'
+    : '<path d="M3 3l18 18"/><path d="M10.6 10.6a3 3 0 0 0 4.24 4.24"/><path d="M9.9 4.24A11 11 0 0 1 12 4c7 0 11 8 11 8a18.4 18.4 0 0 1-3.22 4.19M6.5 6.5A18.6 18.6 0 0 0 1 12s4 8 11 8a10.6 10.6 0 0 0 5-1.22"/>';
+}
+
+function carregarSalvo(){
+  try{
+    const raw = localStorage.getItem(CHAVE_SALVA);
+    if(!raw) return;
+    const { username, password } = JSON.parse(raw);
+    document.getElementById('u').value = username || "";
+    document.getElementById('p').value = password || "";
+    document.getElementById('lembrar').checked = true;
+  }catch(e){ /* storage indisponível */ }
+}
+carregarSalvo();
+
+function salvarOuLimpar(username, password){
+  try{
+    if(document.getElementById('lembrar').checked){
+      localStorage.setItem(CHAVE_SALVA, JSON.stringify({ username, password }));
+    } else {
+      localStorage.removeItem(CHAVE_SALVA);
+    }
+  }catch(e){ /* storage indisponível */ }
+}
+
+async function entrar(){
+  const username = document.getElementById('u').value.trim();
+  const password = document.getElementById('p').value;
+  const msg = document.getElementById('msg');
+  msg.className = "msg"; msg.textContent = "";
+  if(!username || !password){ msg.textContent = "Preencha usuário e senha."; return; }
+
+  try{
+    const r = await fetch(BASE + "/verify-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password, project_id: PROJECT_ID })
+    });
+    const data = await r.json();
+    if(data.ok){
+      salvarOuLimpar(username, password);
+      const dr = await fetch(BASE + "/get-dashboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: data.token })
+      });
+      const dd = await dr.json();
+      const card = document.getElementById('card');
+      card.innerHTML = `<div class="stripe"></div><div class="dash">
+        <h2>${dd.dashboard?.project_name ?? 'Acesso liberado'}</h2>
+        <p>${dd.dashboard?.message ?? ''}</p>
+      </div>`;
+    } else if (data.locked) {
+      msg.textContent = "Conta bloqueada por tentativas repetidas. Fale com o Omar.";
+    } else {
+      msg.textContent = "Usuário ou senha inválidos.";
+    }
+  }catch(e){
+    msg.textContent = "Não foi possível validar agora. Tente novamente.";
+  }
+}
+
+async function pedirReset(){
+  const username = document.getElementById('u').value.trim();
+  const msg = document.getElementById('msg');
+  msg.className = "msg";
+  if(!username){ msg.textContent = "Preencha o usuário antes de pedir redefinição."; return; }
+  try{
+    const r = await fetch(BASE + "/request-reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, project_id: PROJECT_ID })
+    });
+    const data = await r.json();
+    if(data.ok){
+      msg.className = "msg ok";
+      msg.textContent = "Pedido registrado. O Omar vai providenciar uma nova senha.";
+    } else {
+      msg.textContent = "Não foi possível registrar o pedido agora.";
+    }
+  }catch(e){
+    msg.textContent = "Não foi possível registrar o pedido agora.";
+  }
+}
+</script>
+</body>
+</html>
